@@ -3,7 +3,9 @@
 param(
     [string]$ShadPS4 = "",
     # Seconds to let it run before closing it (0: until it is closed).
-    [int]$Seconds = 0
+    [int]$Seconds = 0,
+    # With -Seconds: also a picture of the window every this many seconds, into build\shots\shadps4-N.png.
+    [int]$ShotEvery = 0
 )
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -16,7 +18,19 @@ if (-not (Test-Path $eboot)) { throw "No build: run ./build.ps1 first" }
 
 $p = Start-Process -FilePath $ShadPS4 -ArgumentList @("-g", "`"$eboot`"") -WorkingDirectory $dir -PassThru
 if ($Seconds -gt 0) {
-    if (-not $p.WaitForExit($Seconds * 1000)) { Stop-Process -Id $p.Id -Force }
+    $shots = Join-Path $root "build\shots"
+    if ($ShotEvery -gt 0) { New-Item -ItemType Directory -Force $shots | Out-Null }
+    $n = 0
+    $start = Get-Date
+    while (-not $p.HasExited -and ((Get-Date) - $start).TotalSeconds -lt $Seconds) {
+        Start-Sleep -Milliseconds 500
+        if ($ShotEvery -gt 0 -and ((Get-Date) - $start).TotalSeconds -ge ($n + 1) * $ShotEvery) {
+            $n++
+            $p.Refresh()
+            try { & (Join-Path $root "tools\capture-window.ps1") -ProcessId $p.Id -Out (Join-Path $shots "shadps4-$n.png") } catch { Write-Warning $_ }
+        }
+    }
+    if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
 } else {
     $p.WaitForExit()
 }

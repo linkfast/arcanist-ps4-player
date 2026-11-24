@@ -16,7 +16,7 @@ PKGDIR := $(B)/pkg
 SRCS   := $(wildcard src/*.c)
 OBJS   := $(patsubst src/%.c,$(OBJDIR)/%.o,$(SRCS))
 CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O2 -Wall -Wno-unused-function \
-          -isysroot $(TC) -isystem $(TC)/include -Isrc -D'APP_VERSION="$(APP_VERSION)"' $(EXTRA_CFLAGS)
+          -isysroot $(TC) -isystem $(TC)/include -Isrc -I$(B)/gen -D'APP_VERSION="$(APP_VERSION)"' $(EXTRA_CFLAGS)
 LIBS   := -lc -lkernel -lSceVideoOut -lSceGnmDriver -lSceAudioOut -lScePad -lSceUserService -lSceSysmodule \
           -lSceNet -lSceImeDialog -lSceCommonDialog -lSceSystemService
 LDFLAGS := -m elf_x86_64 -pie --script $(TC)/link.x --eh-frame-hdr -L$(TC)/lib --gc-sections

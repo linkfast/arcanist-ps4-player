@@ -64,19 +64,25 @@ int video_open(Video *v)
     return 0;
 }
 
+void video_wait_flip(Video *v, uint64_t frame)
+{
+    for (int tries = 0; tries < 100; tries++) {
+        OrbisVideoOutFlipStatus st;
+        sceVideoOutGetFlipStatus(v->handle, &st);
+        if ((uint64_t)st.flipArg >= frame)
+            return;
+        OrbisKernelEvent ev;
+        int n;
+        OrbisKernelUseconds timeout = 100000;
+        sceKernelWaitEqueue(flip_queue, &ev, 1, &n, &timeout);
+    }
+    app_log("video: flip %llu never came", (unsigned long long)frame);
+}
+
 void video_flip(Video *v)
 {
     v->frame++;
     sceVideoOutSubmitFlip(v->handle, v->current, ORBIS_VIDEO_OUT_FLIP_VSYNC, (int64_t)v->frame);
-    for (;;) {
-        OrbisVideoOutFlipStatus st;
-        sceVideoOutGetFlipStatus(v->handle, &st);
-        if ((uint64_t)st.flipArg >= v->frame)
-            break;
-        OrbisKernelEvent ev;
-        int n;
-        if (sceKernelWaitEqueue(flip_queue, &ev, 1, &n, 0) != 0)
-            break;
-    }
+    video_wait_flip(v, v->frame);
     v->current = (v->current + 1) % VIDEO_BUFFERS;
 }
