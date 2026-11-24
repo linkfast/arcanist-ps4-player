@@ -1451,6 +1451,10 @@ void library_command(const char *cmd, const char *arg)
         s->gen++;
         s->grab = 1;
         request_load(s);
+    } else if (!strcmp(cmd, "play")) {
+        // The list on screen from its start (its Play button).
+        if (depth)
+            play_list(top(), -1, 0);
     } else if (!strcmp(cmd, "section")) {
         open_section((section_t)atoi(arg), 1);
     } else if (!strcmp(cmd, "offline")) {

@@ -2,7 +2,7 @@
 # web page), then the library, a song playing, and PRO'VIZ full screen listening to it.
 wait 3
 do server ${ARCANIST_SERVER}
-wait 5
+wait 8
 log device
 mark a1-device
 waitfor 600 section=

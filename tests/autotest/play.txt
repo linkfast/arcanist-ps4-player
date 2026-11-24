@@ -1,30 +1,21 @@
-# Signed in already: open the first album, play it, PRO'VIZ listening on the TV, then the GamePad as the show's remote.
-wait 10
-press a
-wait 4
-log album
-mark 01-album
-press a
-wait 8
-log playing
-mark 02-playing
-do tv next
-wait 5
-log next-scene
-mark 03-next-scene
-press plus
-wait 3
-log now-playing
-mark 04-now-playing
-press minus
-wait 3
-log remote
-mark 05-remote
-press x
-wait 2
-mark 06-stats
-press r
+# Signed in already: an album (ARCANIST_ALBUM_MP3 in .env) played from its start, then PRO'VIZ full screen listening
+# to it.
 wait 6
-log next-track
-mark 07-next-track
+do album ${ARCANIST_ALBUM_MP3}
+wait 4
+do play
+wait 10
+log playing
+mark p1-playing
+do section 7
+wait 2
+mark p2-now
+do show
+wait 10
+log show
+mark p3-show
+wait 8
+mark p4-show
+press b
+wait 1
 quit

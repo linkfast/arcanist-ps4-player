@@ -19,5 +19,7 @@ int video_open(Video *v);
 void video_flip(Video *v);
 // Until the flip with argument `frame` is on screen.
 void video_wait_flip(Video *v, uint64_t frame);
+// Until buffer `index` is no longer on screen (or about to be).
+void video_wait_buffer(Video *v, int index);
 // GPU-visible memory (garlic, write-combined): `align` a power of two, 64 KiB at least.
 void *video_alloc(uint64_t size, uint64_t align);

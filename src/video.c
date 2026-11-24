@@ -10,6 +10,8 @@
 #define PROT_CPU_GPU_RW 0x33
 
 static OrbisKernelEqueue flip_queue;
+// The video out's per-buffer labels: 1 while a buffer is (to be) on screen, back to 0 once the next flip took over.
+static volatile uint64_t *labels;
 
 void *video_alloc(uint64_t size, uint64_t align)
 {
@@ -60,6 +62,11 @@ int video_open(Video *v)
         return -1;
     }
     sceVideoOutSetFlipRate(v->handle, 0);
+    uintptr_t at = 0;
+    // Declared without its arguments by the OpenOrbis header: (handle, &address), returns 16.
+    int (*get_labels)(int, uintptr_t *) = (int (*)(int, uintptr_t *))sceVideoOutGetBufferLabelAddress;
+    if (get_labels(v->handle, &at) >= 0 && at)
+        labels = (volatile uint64_t *)at;
     app_log("video: %dx%d, %d buffers", VIDEO_W, VIDEO_H, VIDEO_BUFFERS);
     return 0;
 }
@@ -77,6 +84,15 @@ void video_wait_flip(Video *v, uint64_t frame)
         sceKernelWaitEqueue(flip_queue, &ev, 1, &n, &timeout);
     }
     app_log("video: flip %llu never came", (unsigned long long)frame);
+}
+
+void video_wait_buffer(Video *v, int index)
+{
+    (void)v;
+    // A flip's status says it happened before the buffer it replaced is let go: drawing into that buffer (and asking to
+    // show it) before then puts the flips out of order (shadPS4 stops on it).
+    for (int spins = 0; labels && labels[index] != 0 && spins < 20000; spins++)
+        sceKernelUsleep(50);
 }
 
 void video_flip(Video *v)

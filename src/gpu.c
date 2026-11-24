@@ -588,6 +588,7 @@ void gpu_end_frame(void)
     if (G.failed)
         app_log("gpu: frame %llu ran out of command or vertex room", (unsigned long long)G.frame);
 
+    video_wait_buffer(G.video, G.video->current);
     void *dcb[1] = {G.cmd};
     uint32_t size[1] = {G.used * 4};
     int rc = sceGnmSubmitAndFlipCommandBuffers(1, dcb, size, NULL, NULL, (uint32_t)G.video->handle,
