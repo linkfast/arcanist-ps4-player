@@ -1,0 +1,48 @@
+# Signed in already: an album playing, then PRO'VIZ full screen through every U4 EX scene (pinned in turn) and HighPulse,
+# a picture of each.
+wait 6
+do album ${ARCANIST_ALBUM_MP3}
+wait 4
+do play
+wait 4
+do show
+wait 6
+do tv stats
+mark scene-0
+do tv next
+wait 5
+log scene-1
+mark scene-1
+do tv next
+wait 5
+log scene-2
+mark scene-2
+do tv next
+wait 5
+log scene-3
+mark scene-3
+do tv next
+wait 5
+log scene-4
+mark scene-4
+do tv next
+wait 5
+log scene-5
+mark scene-5
+do tv next
+wait 5
+log scene-6
+mark scene-6
+do tv next
+wait 5
+log scene-7
+mark scene-7
+do tv switch
+wait 5
+log highpulse
+mark highpulse
+wait 4
+mark highpulse-2
+press b
+wait 1
+quit

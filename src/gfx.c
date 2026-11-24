@@ -165,6 +165,7 @@ void gfx_restore(void)
 {
     batch_tex = NULL;
     batch_count = 0;
+    gpu_restore_state();
     gpu_target(gpu_screen());
 }
 
@@ -247,13 +248,13 @@ void gfx_draw(gfx_texture *t, float x, float y, float w, float h, uint32_t tint)
     gfx_draw_part(t, x, y, w, h, 0.0f, 0.0f, 1.0f, 1.0f, tint);
 }
 
-void gfx_draw_image(const GpuImage *img, float x, float y, float w, float h)
+void gfx_draw_image(const GpuImage *img, float x, float y, float w, float h, int flip)
 {
     static gfx_texture wrap;
     gfx_flush();
     wrap.img = *img;
     wrap.foreign = 1;
-    gfx_draw_part(&wrap, x, y, w, h, 0.0f, 0.0f, 1.0f, 1.0f, RGBA8(255, 255, 255, 255));
+    gfx_draw_part(&wrap, x, y, w, h, 0.0f, flip ? 1.0f : 0.0f, 1.0f, flip ? 0.0f : 1.0f, RGBA8(255, 255, 255, 255));
     gfx_flush();
     batch_tex = NULL;
 }

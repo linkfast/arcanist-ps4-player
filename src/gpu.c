@@ -75,7 +75,7 @@
 // Uconfig.
 #define VGT_PRIMITIVE_TYPE 0xC242
 
-#define CMD_DWORDS (1u << 18)       // 1 MiB of commands a frame
+#define CMD_DWORDS (1u << 20)       // 4 MiB of commands a frame (PRO'VIZ's too)
 #define VERTEX_BYTES (16u << 20)    // 16 MiB of vertices a frame (800k)
 #define FLIP_PACKET_DWORDS 64
 
@@ -92,7 +92,14 @@ static struct {
     GpuImage white;
     GpuImage *target;
     int failed;
+    uint8_t *arena; // this frame's memory inside the 4 GiB window at GPU_ARENA_VA
+    uint32_t arena_used;
 } G;
+
+// PRO'VIZ's programs reach their uniforms and descriptors through 32-bit pointers whose high half is fixed when they are
+// compiled (RADV_ADDRESS32_HI in tools/gnm-compile.sh): that memory lives in a window mapped at this address.
+#define GPU_ARENA_VA 0x400000000ull
+#define ARENA_BYTES (64u << 20)
 
 static inline uint32_t f2u(float f)
 {
@@ -329,12 +336,57 @@ void gpu_image_free(GpuImage *img)
 GpuImage *gpu_screen(void) { return &G.screens[G.video->current]; }
 GpuImage *gpu_previous(void) { return &G.screens[(G.video->current + VIDEO_BUFFERS - 1) % VIDEO_BUFFERS]; }
 
+static int arena_init(void)
+{
+    off_t phys = 0;
+    int rc = sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), ARENA_BYTES, 0x200000, 3, &phys);
+    if (rc < 0) {
+        app_log("gpu: arena: AllocateDirectMemory 0x%08x", rc);
+        return -1;
+    }
+    void *addr = (void *)(uintptr_t)GPU_ARENA_VA;
+    // 0x10: at exactly that address (MAP_FIXED).
+    rc = sceKernelMapDirectMemory(&addr, ARENA_BYTES, 0x33, 0x10, phys, 0x200000);
+    if (rc < 0 || (uintptr_t)addr != GPU_ARENA_VA) {
+        app_log("gpu: arena: MapDirectMemory at 0x%llx: 0x%08x (got %p)", (unsigned long long)GPU_ARENA_VA, rc, addr);
+        return -1;
+    }
+    G.arena = addr;
+    return 0;
+}
+
+uint32_t *gpu_commands(uint32_t n)
+{
+    if (G.used + n >= CMD_DWORDS - FLIP_PACKET_DWORDS - 16) {
+        G.failed = 1;
+        return NULL;
+    }
+    uint32_t *c = G.cmd + G.used;
+    G.used += n;
+    return c;
+}
+
+void *gpu_arena(uint32_t bytes, uint32_t align)
+{
+    if (!G.arena)
+        return NULL;
+    uint32_t at = (G.arena_used + align - 1) & ~(align - 1);
+    if (at + bytes > ARENA_BYTES) {
+        G.failed = 1;
+        return NULL;
+    }
+    G.arena_used = at + bytes;
+    return G.arena + at;
+}
+
 int gpu_init(Video *video)
 {
     memset(&G, 0, sizeof G);
     G.video = video;
     if (heap_init() != 0)
         return -1;
+    if (arena_init() != 0)
+        app_log("gpu: no arena: PRO'VIZ's full shows can't draw");
     G.cmd = video_alloc(CMD_DWORDS * 4, 0x10000);
     G.vertices = video_alloc(VERTEX_BYTES, 0x10000);
     G.label = video_alloc(0x10000, 0x10000);
@@ -413,8 +465,16 @@ static void static_state(void)
     shn(SPI_SHADER_PGM_LO_PS, ps, 4);
 }
 
+void gpu_restore_state(void)
+{
+    static_state();
+    if (G.target)
+        gpu_target(G.target);
+}
+
 void gpu_begin_frame(void)
 {
+    G.arena_used = 0;
     G.used = 0;
     G.vertices_used = 0;
     G.failed = 0;

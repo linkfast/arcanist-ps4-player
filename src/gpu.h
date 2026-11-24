@@ -40,6 +40,11 @@ GpuImage *gpu_screen(void);
 GpuImage *gpu_previous(void);
 
 void gpu_begin_frame(void);
+// For PRO'VIZ's GNM backend (src/gnm_host.c): room in the frame's command buffer, memory for this frame in the 4 GiB window
+// its programs' pointers reach, and the pipeline set back as these draws want it after its own draws.
+uint32_t *gpu_commands(uint32_t n);
+void *gpu_arena(uint32_t bytes, uint32_t align);
+void gpu_restore_state(void);
 // Room for `n` vertices in this frame's memory; `*first` is the first one's index for gpu_draw.
 GpuVertex *gpu_vertices(uint32_t n, uint32_t *first);
 // Following draws go into `target`.

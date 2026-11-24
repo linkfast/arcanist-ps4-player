@@ -26,7 +26,20 @@ if ($LASTEXITCODE -ne 0) {
 
 $cleanFirst = if ($Clean) { "make clean && " } else { "" }
 $defs = ($Define | ForEach-Object { "-D$_" }) -join " "
-$steps = "${cleanFirst}sh rust/build-ps4viz.sh && sh tools/build-shaders.sh && make -j8 APP_VERSION=$Version EXTRA_CFLAGS='$defs'"
+# PRO'VIZ's programs for the GPU: their GLSL (rust/ps4viz's dump-gnm-shaders), then compiled by Mesa's RADV in its own image
+# (docker/mesa, built the first time).
+docker image inspect arcanist-ps4-mesa *> $null
+if ($LASTEXITCODE -ne 0) {
+    docker build -t arcanist-ps4-mesa "$root\docker\mesa"
+    if ($LASTEXITCODE -ne 0) { throw "Mesa image build failed" }
+}
+$steps = "${cleanFirst}sh rust/build-ps4viz.sh && (cd rust/ps4viz && CARGO_TARGET_DIR=/src/build/rust cargo run -q --release --bin dump-gnm-shaders -- /src/build/gnm)"
+docker run --rm -v "${root}:/src" -v "${ProvizPath}:/deps/linkfast-proviz:ro" -v arcanist-ps4-cargo:/root/.cargo/registry `
+    -w /src $Image sh -c $steps
+if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
+docker run --rm -v "${root}:/src" -w /src arcanist-ps4-mesa sh tools/gnm-compile.sh
+if ($LASTEXITCODE -ne 0) { throw "Compiling PRO'VIZ's programs failed ($LASTEXITCODE)" }
+$steps = "sh tools/build-shaders.sh && make -j8 APP_VERSION=$Version EXTRA_CFLAGS='$defs'"
 docker run --rm -v "${root}:/src" -v "${ProvizPath}:/deps/linkfast-proviz:ro" -v arcanist-ps4-cargo:/root/.cargo/registry `
     -w /src $Image sh -c $steps
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }

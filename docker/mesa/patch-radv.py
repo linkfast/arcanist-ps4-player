@@ -1,5 +1,5 @@
 # Patches Mesa's RADV (25.2.8) for compiling the PS4's shaders ahead (tools/gnm-compile): run on its null device
-# (RADV_FORCE_FAMILY), it writes each shader it makes — its machine code and where its arguments are — into
+# (RADV_FORCE_FAMILY), it writes each shader it makes â€” its machine code and where its arguments are â€” into
 # $RADV_PS4_DUMP/<stage>.txt, and takes the high 32 bits of its 32-bit pointers from $RADV_ADDRESS32_HI (the PS4's GPU
 # addresses are above 4 GiB).
 import sys
@@ -91,4 +91,38 @@ patch("src/amd/vulkan/radv_shader.c",
       "      shader->ir_string = bin->ir_size ? strdup(layout.ir) : NULL;\n",
       "      radv_ps4_dump(shader, layout.code, bin->code_size);\n"
       "      shader->ir_string = bin->ir_size ? strdup(layout.ir) : NULL;\n")
+# The pointers' high half from an argument of its own (a user SGPR, reported as user data 12, unused before GFX10) instead
+# of a constant: shadPS4 only follows pointers built from the shader's arguments or from memory. Only while dumping. It
+# comes right after the descriptor set's pointer, so that pair is already in place (shadPS4 can't follow the XOR swap ACO
+# would otherwise make to put them together).
+patch("src/amd/vulkan/radv_shader_args.h",
+      "struct radv_shader_args {\n",
+      "struct radv_shader_args {\n   struct ac_arg ps4_hi;\n")
+patch("src/amd/vulkan/radv_shader_args.c",
+      "      if (info->merged_shader_compiled_separately ||\n          (info->loads_push_constants && !user_sgpr_info->inlined_all_push_consts)) {\n",
+      "      if (getenv(\"RADV_PS4_DUMP\") && (info->stage == MESA_SHADER_VERTEX || info->stage == MESA_SHADER_FRAGMENT))\n"
+      "         add_ud_arg(args, 1, AC_ARG_INT, &args->ps4_hi, AC_UD_NGG_QUERY_BUF_VA);\n"
+      "      if (info->merged_shader_compiled_separately ||\n          (info->loads_push_constants && !user_sgpr_info->inlined_all_push_consts)) {\n")
+patch("src/amd/vulkan/nir/radv_nir_apply_pipeline_layout.c",
+      "   return nir_pack_64_2x32_split(b, ptr, nir_imm_int(b, state->address32_hi));\n",
+      "   if (state->args->ps4_hi.used)\n"
+      "      return nir_pack_64_2x32_split(b, ptr, nir_load_scalar_arg_amd(b, 1, .base = state->args->ps4_hi.arg_index));\n"
+      "   return nir_pack_64_2x32_split(b, ptr, nir_imm_int(b, state->address32_hi));\n")
 print("patch-radv: done")
+
+# ford(a, b) — "neither is NaN" (`col == col` in PRO'VIZ's bloom, folded by NIR) — as v_cmp_eq(a, a) && v_cmp_eq(b, b), the
+# same answer: shadPS4 doesn't know v_cmp_o (Sony's compiler doesn't make it). 32-bit floats in lanes only.
+patch("src/amd/compiler/instruction_selection/aco_select_nir_alu.cpp",
+      "   case nir_op_ford: {\n      emit_comparison(\n",
+      "   case nir_op_ford: {\n"
+      "      if (instr->src[0].src.ssa->bit_size == 32 && dst.regClass() == ctx->program->lane_mask) {\n"
+      "         Builder bld = create_alu_builder(ctx, instr);\n"
+      "         Temp a = as_vgpr(ctx, get_alu_src(ctx, instr->src[0]));\n"
+      "         Temp b = as_vgpr(ctx, get_alu_src(ctx, instr->src[1]));\n"
+      "         Temp ca = bld.vopc(aco_opcode::v_cmp_eq_f32, bld.def(bld.lm), a, a);\n"
+      "         Temp cb = bld.vopc(aco_opcode::v_cmp_eq_f32, bld.def(bld.lm), b, b);\n"
+      "         bld.sop2(Builder::s_and, Definition(dst), bld.def(s1, scc), ca, cb);\n"
+      "         break;\n"
+      "      }\n"
+      "      emit_comparison(\n")
+print("patch-radv: ford")

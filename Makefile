@@ -13,10 +13,12 @@ B      := build
 OBJDIR := $(B)/obj
 PKGDIR := $(B)/pkg
 
+# PRO'VIZ's GNM backend, from the linkfast-proviz repository (mounted at /deps/linkfast-proviz by build.ps1).
+PROVIZ ?= /deps/linkfast-proviz
 SRCS   := $(wildcard src/*.c) third_party/cjson/cJSON.c third_party/qrcodegen/qrcodegen.c
-OBJS   := $(patsubst %.c,$(OBJDIR)/%.o,$(SRCS))
+OBJS   := $(patsubst %.c,$(OBJDIR)/%.o,$(SRCS)) $(OBJDIR)/u4ex_gnm.o
 CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O2 -Wall -Wno-unused-function \
-          -isysroot $(TC) -isystem $(TC)/include -iquote src -iquote $(B)/gen -D'APP_VERSION="$(APP_VERSION)"' $(EXTRA_CFLAGS)
+          -isysroot $(TC) -isystem $(TC)/include -iquote src -iquote $(B)/gen -iquote $(PROVIZ)/native/gnm -D'APP_VERSION="$(APP_VERSION)"' $(EXTRA_CFLAGS)
 LIBS   := -lc -lkernel -lSceVideoOut -lSceGnmDriver -lSceAudioOut -lScePad -lSceUserService -lSceSysmodule \
           -lSceNet -lSceNetCtl -lSceImeDialog -lSceCommonDialog -lSceSystemService -lpthread
 LDFLAGS := -m elf_x86_64 -pie --script $(TC)/link.x --eh-frame-hdr -L$(TC)/lib --gc-sections
@@ -26,6 +28,12 @@ all: $(B)/$(CONTENT_ID).pkg
 $(OBJDIR)/%.o: %.c $(wildcard src/*.h)
 	@mkdir -p $(dir $@)
 	clang $(CFLAGS) -c -o $@ $<
+
+$(OBJDIR)/u4ex_gnm.o: $(PROVIZ)/native/gnm/u4ex_gnm.c $(PROVIZ)/native/gnm/u4ex_gnm.h
+	@mkdir -p $(OBJDIR)
+	clang $(CFLAGS) -c -o $@ $<
+
+$(OBJDIR)/src/gnm_host.o: $(B)/gen/gnm_programs.bin
 
 $(B)/arcanist.elf: $(OBJS) $(B)/libps4viz.a
 	ld.lld $(LDFLAGS) $(TC)/lib/crt1.o $(OBJS) $(B)/libps4viz.a $(LIBS) -o $@

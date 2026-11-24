@@ -49,8 +49,8 @@ void gfx_triangle(float x0, float y0, float x1, float y1, float x2, float y2, ui
 // The picture into the box, tinted (RGBA8(255,255,255,255): as it is).
 void gfx_draw(gfx_texture *t, float x, float y, float w, float h, uint32_t tint);
 // A part of it (u, v in 0..1).
-// A picture of someone else's (the show's), stretched into the box.
-void gfx_draw_image(const GpuImage *img, float x, float y, float w, float h);
+// A picture of someone else's (the show's), stretched into the box; `flip`: its rows from the bottom.
+void gfx_draw_image(const GpuImage *img, float x, float y, float w, float h, int flip);
 void gfx_draw_part(gfx_texture *t, float x, float y, float w, float h, float u0, float v0, float u1, float v1, uint32_t tint);
 // Only inside this rectangle (the layout's), until gfx_noclip.
 void gfx_clip(int x, int y, int w, int h);

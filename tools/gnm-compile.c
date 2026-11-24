@@ -17,6 +17,7 @@ typedef struct {
     uint32_t vs_offset, vs_dwords, ps_offset, ps_dwords; // in dwords from the blob's start
     uint32_t vs_rsrc1, vs_rsrc2, ps_rsrc1, ps_rsrc2;
     int32_t vs_push, vs_set, vs_base_vertex, ps_push, ps_set; // user SGPRs, -1 when unused
+    int32_t vs_hi, ps_hi;                                     // the pointers' high half (user data 12)
     uint32_t vs_user_sgprs, ps_user_sgprs;
     uint32_t spi_vs_out_config, spi_shader_pos_format, pa_cl_vs_out_cntl;
     uint32_t spi_ps_input_ena, spi_ps_input_addr, spi_ps_in_control, spi_shader_col_format, spi_shader_z_format;
@@ -273,12 +274,14 @@ int main(int argc, char **argv)
         p->vs_base_vertex = vs.ud[19][0];
         p->ps_push = ps.ud[1][0];
         p->ps_set = ps.set0[0];
+        p->vs_hi = vs.ud[12][0];
+        p->ps_hi = ps.ud[12][0];
         p->vs_user_sgprs = (vs.rsrc2 >> 1) & 0x1F;
         p->ps_user_sgprs = (ps.rsrc2 >> 1) & 0x1F;
         for (int i = 0; i < 32; i++) {
-            if (i == 0 || i == 1 || i == 19)
+            if (i == 0 || i == 1 || i == 12 || i == 19)
                 continue;
-            if (vs.ud[i][0] >= 0 || (i != 0 && i != 1 && ps.ud[i][0] >= 0)) {
+            if (vs.ud[i][0] >= 0 || ps.ud[i][0] >= 0) {
                 char why[96];
                 snprintf(why, sizeof why, "%s uses user data %d", name, i);
                 die("unexpected argument:", why);
