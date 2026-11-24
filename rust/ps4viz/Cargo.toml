@@ -1,0 +1,26 @@
+# PRO'VIZ for the PS4: a static library the C program links. The engine is the linkfast-proviz crate itself (one crate
+# for every platform, never a copy), mounted at /deps/linkfast-proviz by build.ps1.
+[package]
+name = "ps4viz"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+# gs: the shows as triangle lists, drawn on the GPU (GCN, through libSceGnmDriver) by src/gs_run.c. The full shows
+# (PRO'VIZ's own shaders) come later, through a PS4 backend in linkfast-proviz (docs/feasibility.md).
+proviz = { path = "/deps/linkfast-proviz", features = ["gs"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_vendor, values("ps4"))'] }

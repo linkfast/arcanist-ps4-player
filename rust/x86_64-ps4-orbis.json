@@ -1,0 +1,27 @@
+{
+  "arch": "x86_64",
+  "cpu": "btver2",
+  "data-layout": "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128",
+  "llvm-target": "x86_64-pc-freebsd12-elf",
+  "target-endian": "little",
+  "os": "zkvm",
+  "vendor": "ps4",
+  "linker-flavor": "gnu-lld",
+  "linker": "ld.lld",
+  "max-atomic-width": 64,
+  "singlethread": true,
+  "has-thread-local": false,
+  "panic-strategy": "abort",
+  "relocation-model": "pic",
+  "position-independent-executables": true,
+  "static-position-independent-executables": true,
+  "target-pointer-width": 64,
+  "target-c-int-width": 32,
+  "disable-redzone": false,
+  "stack-probes": { "kind": "inline" },
+  "metadata": {
+    "description": "PS4 (Orbis OS, AMD Jaguar x86-64) under the OpenOrbis toolchain: a static library linked by ld.lld into the eboot; std through std's zkvm platform layer over OpenOrbis' musl (src/sys.c)",
+    "host_tools": false,
+    "std": true
+  }
+}
