@@ -1,14 +1,20 @@
 // Arcanist Player for PS4: start-up.
 #include <orbis/libkernel.h>
 #include <stdint.h>
-#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "gpu.h"
+#include "gs_run.h"
 #include "log.h"
 #include "ps4viz.h"
-#include "gpu.h"
 #include "video.h"
+
+static void hang(void)
+{
+    for (;;)
+        sceKernelUsleep(1000000);
+}
 
 int main(void)
 {
@@ -18,41 +24,43 @@ int main(void)
 
     Ps4vizSelfTest t;
     ps4viz_self_test(&t);
-    app_log("ps4: frames %u beats %u period %.4f bass %.4f mid %.4f treble %.4f level %.4f energy %.4f spectrum %.1f analysis %u us (worst %u us)",
-            t.frames, t.beats, t.period, t.bass, t.mid, t.treble, t.level, t.energy, t.spectrum, t.analysis_us, t.worst_frame_us);
+    app_log("ps4: frames %u beats %u period %.4f bass %.4f mid %.4f treble %.4f level %.4f energy %.4f spectrum %.1f "
+            "analysis %u us (worst %u us)",
+            t.frames, t.beats, t.period, t.bass, t.mid, t.treble, t.level, t.energy, t.spectrum, t.analysis_us,
+            t.worst_frame_us);
 
     static Video video;
-    if (video_open(&video) != 0)
-        for (;;)
-            sceKernelUsleep(1000000);
+    if (video_open(&video) != 0 || gpu_init(&video) != 0)
+        hang();
 
-    if (gpu_init(&video) != 0)
-        for (;;)
-            sceKernelUsleep(1000000);
-    static GpuImage checker;
-    gpu_image_create(&checker, 64, 64);
-    for (int y = 0; y < 64; y++)
-        for (int x = 0; x < 64; x++)
-            ((uint32_t *)checker.mem)[y * checker.pitch + x] = ((x / 8 + y / 8) & 1) ? 0xFF20C0FFu : 0xFF402010u;
+    // The demo: U4 EX's rotation (HighPulse with SHOW_PULSE), listening to the self-test's signal.
+    uint32_t show = PS4VIZ_SHOW_U4EX;
+#ifdef SHOW_PULSE
+    show = PS4VIZ_SHOW_PULSE;
+#endif
+    ps4viz_viz_t *viz = ps4viz_viz_new(VIDEO_W, VIDEO_H, 16.0f / 9.0f, 0x2545f491u, show, -1);
+    uint32_t ntargets = 0;
+    const ps4viz_target_t *targets = ps4viz_viz_targets(viz, &ntargets);
+    static GsRun run;
+    if (gs_run_init(&run, targets, ntargets) != 0)
+        app_log("gs: no room for the show's pictures");
 
+    const char *last = "";
     for (uint32_t f = 0;; f++) {
+        ps4viz_viz_listen(viz, NULL, 0);
+        ps4viz_frame_t frame;
+        uint64_t t0 = sceKernelGetProcessTime();
+        ps4viz_viz_frame(viz, 1.0f / 60, &frame);
+        uint64_t t1 = sceKernelGetProcessTime();
         gpu_begin_frame();
-        gpu_target(gpu_screen());
-        gpu_clear(20, 24, 60, 255);
-        uint32_t first;
-        GpuVertex *v = gpu_vertices(3, &first);
-        float t = f * 0.02f;
-        v[0] = (GpuVertex){960 + 400 * cosf(t), 540 + 400 * sinf(t), 0, 0, {255, 40, 40, 255}};
-        v[1] = (GpuVertex){960 + 400 * cosf(t + 2.094f), 540 + 400 * sinf(t + 2.094f), 0, 0, {40, 255, 40, 255}};
-        v[2] = (GpuVertex){960 + 400 * cosf(t + 4.189f), 540 + 400 * sinf(t + 4.189f), 0, 0, {40, 40, 255, 255}};
-        gpu_draw(NULL, GPU_OPAQUE, 1.0f / 255, 1.0f / 255, first, 3);
-        v = gpu_vertices(6, &first);
-        const float q[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
-        for (int i = 0; i < 6; i++)
-            v[i] = (GpuVertex){100 + q[i][0] * 256, 100 + q[i][1] * 256, q[i][0] * 64, q[i][1] * 64, {128, 128, 128, 128}};
-        gpu_draw(&checker, GPU_ALPHA, 1.0f / 128, 1.0f / 128, first, 6);
+        gs_run_frame(&run, &frame, gpu_screen(), gpu_previous());
+        uint64_t t2 = sceKernelGetProcessTime();
         gpu_end_frame();
-        if (f % 120 == 0)
-            app_log("frame %u", f);
+        const char *name = ps4viz_viz_name(viz);
+        if (strcmp(name, last) != 0 || f % 600 == 0) {
+            app_log("frame %u: %s, %u vertices, show %llu us, commands %llu us", f, name, frame.vertex_count,
+                    (unsigned long long)(t1 - t0), (unsigned long long)(t2 - t1));
+            last = name;
+        }
     }
 }
