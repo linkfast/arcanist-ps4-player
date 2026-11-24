@@ -34,6 +34,8 @@ int sceSystemServiceHideSplashScreen(void);
 int sceSystemServiceLoadExec(const char *path, char *const argv[]);
 
 static int running = 1;
+// The autotest's "do show": the show full screen from the main loop (not from inside the script's step).
+static int want_show;
 
 // The PS4 closes apps itself (from the home screen): the loop runs until then, or until the app asks to leave.
 int app_running(void) { return running; }
@@ -85,6 +87,11 @@ int main(void)
             continue;
         if (signin_entered_home())
             library_open(signin_offline());
+        if (want_show) {
+            want_show = 0;
+            tv_remote_loop();
+            continue;
+        }
         switch (library_frame()) {
         case LIB_OPEN_SHOW:
             tv_remote_loop();
@@ -114,7 +121,7 @@ void autotest_command(const char *cmd, const char *arg)
         tv_command(arg);
     } else if (!strcmp(cmd, "show")) {
         // The show full screen (as the library's PRO'VIZ button), until back.
-        tv_remote_loop();
+        want_show = 1;
     } else if (signin_is_home())
         library_command(cmd, arg);
     else

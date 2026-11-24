@@ -1,0 +1,28 @@
+# Not signed in: the server, then the device's code; waits up to 10 minutes for someone to approve it (in Arcanist's
+# web page), then the library, a song playing, and PRO'VIZ full screen listening to it.
+wait 3
+do server ${ARCANIST_SERVER}
+wait 5
+log device
+mark a1-device
+waitfor 600 section=
+wait 6
+log library
+mark a2-library
+press a
+wait 4
+log opened
+mark a3-opened
+press a
+wait 8
+log playing
+mark a4-playing
+do show
+wait 8
+log show
+mark a5-show
+wait 6
+mark a6-show
+press b
+wait 2
+quit
