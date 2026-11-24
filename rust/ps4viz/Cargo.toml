@@ -12,7 +12,12 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 # gs: the shows as triangle lists, drawn on the GPU (GCN, through libSceGnmDriver) by src/gs_run.c. The full shows
 # (PRO'VIZ's own shaders) come later, through a PS4 backend in linkfast-proviz (docs/feasibility.md).
-proviz = { path = "/deps/linkfast-proviz", features = ["gs"] }
+proviz = { path = "/deps/linkfast-proviz", features = ["gs", "gnm-shaders"] }
+
+# On the PS4 also gnm: U4 EX in full and HighPulse, PRO'VIZ's own shaders on the GPU (compiled ahead by
+# tools/gnm-compile.sh with Mesa's RADV), drawn by proviz's GNM backend. Not on the PC (the self-test and the shader dump).
+[target.'cfg(target_vendor = "ps4")'.dependencies]
+proviz = { path = "/deps/linkfast-proviz", features = ["gs", "gnm"] }
 
 [profile.release]
 opt-level = 3
