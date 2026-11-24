@@ -29,7 +29,26 @@ prepare-flip packet; submit and flip; the CPU waits for the flip.
 - The CB_COLOR0 registers are followed by a NOP holding the target's size (`0xC0001000`, `w | h << 16`).
 - The command buffer ends with Gnm's 64-dword prepare-flip NOP (`0xC03E1000`, `0x68750777`), which the driver fills in.
 
-## Next: PRO'VIZ's own shaders
+## PRO'VIZ in full: its own programs on GNM
 
-The full U4 EX (near desktop) needs PRO'VIZ's GLSL compiled ahead to GCN code by an open compiler (Mesa's ACO for a
-gfx7 chip, reassembled with llvm-mc) and a GNM backend in linkfast-proviz (feature `gnm`) — see `feasibility.md`.
+U4 EX in full and HighPulse draw with PRO'VIZ's own GLSL, compiled ahead into GCN 2 code by an open compiler — Mesa's
+RADV/ACO, on its null device (no GPU needed), built from source in `docker/mesa` — and drawn by PRO'VIZ's GNM backend
+(linkfast-proviz's `gnm` feature: `src/u4ex/gnm.rs`, `native/gnm/u4ex_gnm.c`, `src/ps4.rs`), whose commands go into this
+app's command buffer (`src/gnm_host.c`).
+
+The build (`build.ps1`):
+1. `rust/ps4viz`'s `dump-gnm-shaders` writes every program as Vulkan GLSL (`proviz::u4ex::gnm_glsl`): the vertex shaders
+   read their own vertices from a storage buffer as uniforms describe them, so one compiled program serves every vertex
+   layout the renderer draws it with.
+2. `tools/gnm-compile.sh` (image `arcanist-ps4-mesa`): glslang → SPIR-V → RADV → `build/gen/gnm_programs.bin` (the
+   code and, per program, where RADV put each argument and the registers it wants), carried in the ELF.
+
+`docker/mesa/patch-radv.py` changes RADV for this:
+- it writes each shader's code and arguments (`RADV_PS4_DUMP`);
+- 32-bit pointers' high half (`RADV_ADDRESS32_HI`; the app maps the frame's arena at `0x4_0000_0000`, `src/gpu.c`)
+  comes from an argument right after the descriptor set's pointer instead of a constant — shadPS4 only follows pointers
+  built from arguments or memory, and reads each as two user data registers in a row (the backend also writes the high
+  half after the push area's pointer, past what the GPU loads);
+- `ford(a, b)` becomes two `v_cmp_eq` (shadPS4 has no `v_cmp_o`).
+
+Should the full show fail to start, the GS lists (above) take its place.

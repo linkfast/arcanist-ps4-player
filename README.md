@@ -7,8 +7,9 @@ Status (see [docs/feasibility.md](docs/feasibility.md)):
 - Built with the open-source OpenOrbis PS4 Toolchain in Docker into an fPKG (for consoles with GoldHEN) and a folder
   shadPS4 runs. No Sony SDK, library or shader compiler.
 - The GPU is driven directly through GNM ([docs/gpu.md](docs/gpu.md)): our own command buffers and GCN shaders
-  assembled by LLVM. The app's screens and PRO'VIZ (U4 EX and HighPulse as PRO'VIZ's triangle lists) draw with it at
-  1080p.
+  assembled by LLVM for the app's screens; **U4 EX in full and HighPulse** with PRO'VIZ's own programs, compiled ahead
+  into GCN code by Mesa's RADV (built from source in Docker), at up to 1920×1080 and 60 fps
+  ([shots](docs/shots/u4ex-full-gnm.png)).
 - The screens are the Wii U player's (themselves the Vita's): finding Arcanist servers on the network or typing an
   address, signing in with a QR code and a code approved from a phone (or user and password, two-step by code), the
   library, the player (MP3/FLAC as they are, anything else converted to MP3 by the server), offline downloads, PRO'VIZ
@@ -18,7 +19,8 @@ Status (see [docs/feasibility.md](docs/feasibility.md)):
 
 ## Build
 
-Needs Docker Desktop running. The first build makes the `arcanist-ps4-dev` image (`docker/Dockerfile`). It also needs
+Needs Docker Desktop running. The first build makes the `arcanist-ps4-dev` image (`docker/Dockerfile`) and the
+`arcanist-ps4-mesa` image (`docker/mesa`: Mesa 25.2.8's RADV from source, patched; a few minutes). It also needs
 the `linkfast-proviz` repository: PRO'VIZ is one crate for every platform and is used, never copied.
 
 What is particular to your computer goes in `.env` (not committed): copy `.env.example` and fill it in.
