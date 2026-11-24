@@ -17,7 +17,7 @@ mod orbis {
     use std::alloc::{GlobalAlloc, Layout};
 
     extern "C" {
-        fn memalign(align: usize, size: usize) -> *mut u8;
+        fn aligned_alloc(align: usize, size: usize) -> *mut u8;
         fn free(p: *mut u8);
     }
 
@@ -25,7 +25,8 @@ mod orbis {
 
     unsafe impl GlobalAlloc for Musl {
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-            memalign(layout.align().max(8), layout.size())
+            let a = layout.align().max(16);
+            aligned_alloc(a, (layout.size() + a - 1) & !(a - 1))
         }
         unsafe fn dealloc(&self, p: *mut u8, _layout: Layout) {
             free(p)
