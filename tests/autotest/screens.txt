@@ -1,0 +1,28 @@
+# Signed in already: every section of the library on the GamePad (captures of both screens).
+wait 10
+do section 0
+wait 2
+do search ${ARCANIST_SEARCH}
+wait 5
+log search
+mark s1-search
+do section 1
+wait 5
+mark s2-artists
+do section 3
+wait 5
+mark s3-songs
+do section 4
+wait 5
+mark s4-playlists
+do section 5
+wait 5
+mark s5-startracks
+do section 6
+wait 3
+mark s6-downloads
+do section 9
+wait 3
+log account
+mark s7-account
+quit

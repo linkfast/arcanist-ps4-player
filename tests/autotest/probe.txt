@@ -1,0 +1,7 @@
+# A quick look at the server: connects to .env ARCANIST_SERVER and captures what the sign-in shows next.
+wait 3
+do server ${ARCANIST_SERVER}
+wait 5
+log after-connect
+mark probe
+quit

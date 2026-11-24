@@ -1,0 +1,30 @@
+# Signed in already: open the first album, play it, PRO'VIZ listening on the TV, then the GamePad as the show's remote.
+wait 10
+press a
+wait 4
+log album
+mark 01-album
+press a
+wait 8
+log playing
+mark 02-playing
+do tv next
+wait 5
+log next-scene
+mark 03-next-scene
+press plus
+wait 3
+log now-playing
+mark 04-now-playing
+press minus
+wait 3
+log remote
+mark 05-remote
+press x
+wait 2
+mark 06-stats
+press r
+wait 6
+log next-track
+mark 07-next-track
+quit

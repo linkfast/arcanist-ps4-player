@@ -1,0 +1,21 @@
+# Plays the first album for a minute, the show choosing its scenes: does it hold?
+wait 10
+press a
+wait 4
+press a
+wait 10
+log t10
+mark long-10
+wait 10
+log t20
+wait 10
+log t30
+mark long-30
+wait 10
+log t40
+wait 10
+log t50
+wait 10
+log t60
+mark long-60
+quit

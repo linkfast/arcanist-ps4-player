@@ -13,18 +13,18 @@ B      := build
 OBJDIR := $(B)/obj
 PKGDIR := $(B)/pkg
 
-SRCS   := $(wildcard src/*.c)
-OBJS   := $(patsubst src/%.c,$(OBJDIR)/%.o,$(SRCS))
+SRCS   := $(wildcard src/*.c) third_party/cjson/cJSON.c third_party/qrcodegen/qrcodegen.c
+OBJS   := $(patsubst %.c,$(OBJDIR)/%.o,$(SRCS))
 CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O2 -Wall -Wno-unused-function \
-          -isysroot $(TC) -isystem $(TC)/include -Isrc -I$(B)/gen -D'APP_VERSION="$(APP_VERSION)"' $(EXTRA_CFLAGS)
+          -isysroot $(TC) -isystem $(TC)/include -iquote src -iquote $(B)/gen -D'APP_VERSION="$(APP_VERSION)"' $(EXTRA_CFLAGS)
 LIBS   := -lc -lkernel -lSceVideoOut -lSceGnmDriver -lSceAudioOut -lScePad -lSceUserService -lSceSysmodule \
-          -lSceNet -lSceImeDialog -lSceCommonDialog -lSceSystemService
+          -lSceNet -lSceNetCtl -lSceImeDialog -lSceCommonDialog -lSceSystemService -lpthread
 LDFLAGS := -m elf_x86_64 -pie --script $(TC)/link.x --eh-frame-hdr -L$(TC)/lib --gc-sections
 
 all: $(B)/$(CONTENT_ID).pkg
 
-$(OBJDIR)/%.o: src/%.c $(wildcard src/*.h)
-	@mkdir -p $(OBJDIR)
+$(OBJDIR)/%.o: %.c $(wildcard src/*.h)
+	@mkdir -p $(dir $@)
 	clang $(CFLAGS) -c -o $@ $<
 
 $(B)/arcanist.elf: $(OBJS) $(B)/libps4viz.a

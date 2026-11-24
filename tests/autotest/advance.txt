@@ -1,0 +1,4 @@
+# U4 EX's show logic alone on the console for 5 simulated minutes (the test signal): scene changes in the log.
+wait 2
+do advancetest 300
+quit

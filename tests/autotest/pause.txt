@@ -1,0 +1,16 @@
+# Signed in already: play the first album, pause (X) for a while — the position must hold — and play again.
+wait 10
+press a
+wait 4
+press a
+wait 6
+log playing
+press x
+wait 1
+log paused-1
+wait 3
+log paused-2
+press x
+wait 3
+log resumed
+quit

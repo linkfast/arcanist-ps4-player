@@ -1,0 +1,8 @@
+# Signed in already: the library on the GamePad, PRO'VIZ (U4 EX) on the TV.
+wait 12
+log library
+mark 01-library
+wait 8
+log show
+mark 02-show
+quit

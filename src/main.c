@@ -1,17 +1,52 @@
-// Arcanist Player for PS4: start-up.
+// Arcanist Player for PS4: signing in to an Arcanist (src/signin.c), its library and the player (src/library.c,
+// src/player.c), and PRO'VIZ full screen listening to what plays (src/tv.c, src/viz.c). The screens' code is the Wii U
+// player's (itself the Vita's), laid out in 960×544 and scaled onto the 1080p screen (src/ui.c, src/gfx.c), drawn
+// with the GPU through GNM (src/gpu.c).
 #include <orbis/libkernel.h>
-#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "artwork.h"
+#include "audio_out.h"
+#include "autotest.h"
+#include "gfx.h"
 #include "gpu.h"
-#include "gs_run.h"
+#include "ime.h"
+#include "library.h"
 #include "log.h"
+#include "net.h"
+#include "offline.h"
+#include "player.h"
 #include "ps4viz.h"
+#include "signin.h"
+#include "strings.h"
+#include "tv.h"
+#include "ui.h"
 #include "video.h"
 
-static void hang(void)
+#define APP_NAME "Arcanist Player for PS4"
+#ifndef APP_VERSION
+#define APP_VERSION "0.0.0-dev"
+#endif
+
+int sceSystemServiceHideSplashScreen(void);
+int sceSystemServiceLoadExec(const char *path, char *const argv[]);
+
+static int running = 1;
+
+// The PS4 closes apps itself (from the home screen): the loop runs until then, or until the app asks to leave.
+int app_running(void) { return running; }
+
+void app_exit(void)
 {
+    running = 0;
+    sceSystemServiceLoadExec("exit", NULL);
+}
+
+static void hang(const char *why)
+{
+    app_log("%s: %s", APP_NAME, why);
     for (;;)
         sceKernelUsleep(1000000);
 }
@@ -19,48 +54,81 @@ static void hang(void)
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
-    app_log_init();
-    app_log("Arcanist Player for PS4 " APP_VERSION);
-
+    app_log_open();
+    app_watchdog_start();
+    app_log("%s %s: started", APP_NAME, APP_VERSION);
     Ps4vizSelfTest t;
     ps4viz_self_test(&t);
-    app_log("ps4: frames %u beats %u period %.4f bass %.4f mid %.4f treble %.4f level %.4f energy %.4f spectrum %.1f "
+    app_log("selftest: frames %u beats %u period %.4f bass %.4f mid %.4f treble %.4f level %.4f energy %.4f spectrum %.1f "
             "analysis %u us (worst %u us)",
             t.frames, t.beats, t.period, t.bass, t.mid, t.treble, t.level, t.energy, t.spectrum, t.analysis_us,
             t.worst_frame_us);
-
+    strings_init();
     static Video video;
     if (video_open(&video) != 0 || gpu_init(&video) != 0)
-        hang();
-
-    // The demo: U4 EX's rotation (HighPulse with SHOW_PULSE), listening to the self-test's signal.
-    uint32_t show = PS4VIZ_SHOW_U4EX;
-#ifdef SHOW_PULSE
-    show = PS4VIZ_SHOW_PULSE;
-#endif
-    ps4viz_viz_t *viz = ps4viz_viz_new(VIDEO_W, VIDEO_H, 16.0f / 9.0f, 0x2545f491u, show, -1);
-    uint32_t ntargets = 0;
-    const ps4viz_target_t *targets = ps4viz_viz_targets(viz, &ntargets);
-    static GsRun run;
-    if (gs_run_init(&run, targets, ntargets) != 0)
-        app_log("gs: no room for the show's pictures");
-
-    const char *last = "";
-    for (uint32_t f = 0;; f++) {
-        ps4viz_viz_listen(viz, NULL, 0);
-        ps4viz_frame_t frame;
-        uint64_t t0 = sceKernelGetProcessTime();
-        ps4viz_viz_frame(viz, 1.0f / 60, &frame);
-        uint64_t t1 = sceKernelGetProcessTime();
-        gpu_begin_frame();
-        gs_run_frame(&run, &frame, gpu_screen(), gpu_previous());
-        uint64_t t2 = sceKernelGetProcessTime();
-        gpu_end_frame();
-        const char *name = ps4viz_viz_name(viz);
-        if (strcmp(name, last) != 0 || f % 600 == 0) {
-            app_log("frame %u: %s, %u vertices, show %llu us, commands %llu us", f, name, frame.vertex_count,
-                    (unsigned long long)(t1 - t0), (unsigned long long)(t2 - t1));
-            last = name;
+        hang("no screen");
+    if (!gfx_init())
+        hang(gfx_error());
+    sceSystemServiceHideSplashScreen();
+    ui_init();
+    if (!net_init())
+        app_log("%s: no network", APP_NAME);
+    autotest_init();
+    art_init();
+    offline_init();
+    audio_out_open();
+    player_init();
+    tv_init();
+    signin_init();
+    while (app_running()) {
+        if (signin_frame() != SIGNIN_HOME)
+            continue;
+        if (signin_entered_home())
+            library_open(signin_offline());
+        switch (library_frame()) {
+        case LIB_OPEN_SHOW:
+            tv_remote_loop();
+            break;
+        case LIB_SIGN_OUT:
+            signin_sign_out();
+            break;
+        case LIB_SESSION_ENDED:
+            signin_session_ended();
+            break;
+        default:
+            break;
         }
     }
+    app_log("%s: closing", APP_NAME);
+    player_stop();
+    app_threads_end(3000);
+    ime_shutdown();
+    audio_out_close();
+    app_log_close();
+    return 0;
+}
+
+void autotest_command(const char *cmd, const char *arg)
+{
+    if (!strcmp(cmd, "tv")) {
+        tv_command(arg);
+    } else if (!strcmp(cmd, "show")) {
+        // The show full screen (as the library's PRO'VIZ button), until back.
+        tv_remote_loop();
+    } else if (signin_is_home())
+        library_command(cmd, arg);
+    else
+        signin_command(cmd, arg);
+}
+
+void autotest_describe(char *out, int size)
+{
+    char tv[200];
+    tv_describe(tv, sizeof tv);
+    char screen[700];
+    if (signin_is_home())
+        library_state(screen, sizeof screen);
+    else
+        signin_describe(screen, sizeof screen);
+    snprintf(out, (size_t)size, "%s | tv: %s", screen, tv);
 }

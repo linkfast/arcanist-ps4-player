@@ -1,0 +1,19 @@
+# Signed in already: play the first album, then HighPulse on the TV, its looks, and back to U4 EX.
+wait 10
+press a
+wait 4
+press a
+wait 6
+do tv switch
+wait 5
+log highpulse
+mark 01-highpulse
+do tv next
+wait 5
+log next-look
+mark 02-next-look
+do tv switch
+wait 4
+log u4ex
+mark 03-u4ex
+quit

@@ -166,6 +166,107 @@ static uint64_t load_program(const uint32_t *code, uint32_t dwords, uint64_t has
     return (uint64_t)(uintptr_t)mem;
 }
 
+// --- The heap -------------------------------------------------------------------------------------------------------
+// One block of direct memory, handed out first-fit; the bookkeeping lives in ordinary memory (the block is
+// write-combined: slow to read from the CPU).
+
+#define HEAP_BYTES (768ull << 20)
+#define HEAP_SPANS 8192
+
+typedef struct {
+    uint64_t at, size;
+} Span;
+
+static struct {
+    uint8_t *base;
+    Span free[HEAP_SPANS];
+    int free_count;
+    Span used[HEAP_SPANS];
+    int used_count;
+} H;
+
+static int heap_init(void)
+{
+    H.base = video_alloc(HEAP_BYTES, 0x200000);
+    if (!H.base)
+        return -1;
+    H.free[0] = (Span){0, HEAP_BYTES};
+    H.free_count = 1;
+    H.used_count = 0;
+    return 0;
+}
+
+void *gpu_mem_alloc(uint64_t size, uint64_t align)
+{
+    if (align < 256)
+        align = 256;
+    size = (size + 255) & ~255ull;
+    for (int i = 0; i < H.free_count; i++) {
+        Span f = H.free[i];
+        uint64_t at = (f.at + align - 1) & ~(align - 1);
+        if (at + size > f.at + f.size)
+            continue;
+        if (H.used_count >= HEAP_SPANS || H.free_count + 1 >= HEAP_SPANS)
+            break;
+        // What is left before and after the piece stays free.
+        uint64_t before = at - f.at, after = f.at + f.size - (at + size);
+        if (before && after) {
+            memmove(&H.free[i + 2], &H.free[i + 1], (size_t)(H.free_count - i - 1) * sizeof(Span));
+            H.free[i] = (Span){f.at, before};
+            H.free[i + 1] = (Span){at + size, after};
+            H.free_count++;
+        } else if (before) {
+            H.free[i] = (Span){f.at, before};
+        } else if (after) {
+            H.free[i] = (Span){at + size, after};
+        } else {
+            memmove(&H.free[i], &H.free[i + 1], (size_t)(H.free_count - i - 1) * sizeof(Span));
+            H.free_count--;
+        }
+        H.used[H.used_count++] = (Span){at, size};
+        return H.base + at;
+    }
+    app_log("gpu: heap full (%llu bytes asked)", (unsigned long long)size);
+    return NULL;
+}
+
+void gpu_mem_free(void *p)
+{
+    if (!p)
+        return;
+    uint64_t at = (uint64_t)((uint8_t *)p - H.base);
+    int u = -1;
+    for (int i = H.used_count - 1; i >= 0; i--)
+        if (H.used[i].at == at) {
+            u = i;
+            break;
+        }
+    if (u < 0)
+        return;
+    Span s = H.used[u];
+    H.used[u] = H.used[--H.used_count];
+    // Back into the sorted free list, joined with its neighbours.
+    int i = 0;
+    while (i < H.free_count && H.free[i].at < s.at)
+        i++;
+    int join_prev = i > 0 && H.free[i - 1].at + H.free[i - 1].size == s.at;
+    int join_next = i < H.free_count && s.at + s.size == H.free[i].at;
+    if (join_prev && join_next) {
+        H.free[i - 1].size += s.size + H.free[i].size;
+        memmove(&H.free[i], &H.free[i + 1], (size_t)(H.free_count - i - 1) * sizeof(Span));
+        H.free_count--;
+    } else if (join_prev) {
+        H.free[i - 1].size += s.size;
+    } else if (join_next) {
+        H.free[i].at = s.at;
+        H.free[i].size += s.size;
+    } else if (H.free_count < HEAP_SPANS) {
+        memmove(&H.free[i + 1], &H.free[i], (size_t)(H.free_count - i) * sizeof(Span));
+        H.free[i] = s;
+        H.free_count++;
+    }
+}
+
 // --- Resources --------------------------------------------------------------------------------------------------------
 
 // T#: a 2D RGBA8 picture, linear (tile mode 8, "display linear aligned").
@@ -212,11 +313,17 @@ int gpu_image_create(GpuImage *img, uint32_t width, uint32_t height)
     img->height = height;
     img->pitch = (width + 63) & ~63u;
     uint64_t size = (uint64_t)img->pitch * height * 4;
-    img->mem = video_alloc(size, 0x10000);
+    img->mem = gpu_mem_alloc(size, 0x100);
     if (!img->mem)
         return -1;
     memset(img->mem, 0, size);
     return 0;
+}
+
+void gpu_image_free(GpuImage *img)
+{
+    gpu_mem_free(img->mem);
+    img->mem = NULL;
 }
 
 GpuImage *gpu_screen(void) { return &G.screens[G.video->current]; }
@@ -226,6 +333,8 @@ int gpu_init(Video *video)
 {
     memset(&G, 0, sizeof G);
     G.video = video;
+    if (heap_init() != 0)
+        return -1;
     G.cmd = video_alloc(CMD_DWORDS * 4, 0x10000);
     G.vertices = video_alloc(VERTEX_BYTES, 0x10000);
     G.label = video_alloc(0x10000, 0x10000);
@@ -369,6 +478,27 @@ void gpu_target(GpuImage *t)
     ctxn(PA_CL_VPORT_XSCALE, vp, 6);
 }
 
+void gpu_scissor(int x, int y, int w, int h)
+{
+    if (!G.target)
+        return;
+    int x1 = x + w, y1 = y + h;
+    x = x < 0 ? 0 : x;
+    y = y < 0 ? 0 : y;
+    x1 = x1 > (int)G.target->width ? (int)G.target->width : x1;
+    y1 = y1 > (int)G.target->height ? (int)G.target->height : y1;
+    if (x1 <= x || y1 <= y)
+        x1 = x + 1, y1 = y + 1;
+    uint32_t r[2] = {1u << 31 | (uint32_t)x | (uint32_t)y << 16, (uint32_t)x1 | (uint32_t)y1 << 16};
+    ctxn(PA_SC_GENERIC_SCISSOR_TL, r, 2);
+}
+
+void gpu_scissor_off(void)
+{
+    if (G.target)
+        gpu_scissor(0, 0, (int)G.target->width, (int)G.target->height);
+}
+
 static uint32_t blend_control(int blend)
 {
     // SRCBLEND[4:0] COMB_FCN[7:5] DESTBLEND[12:8], the same for alpha [28:16], ENABLE[30].
@@ -400,7 +530,7 @@ void gpu_draw(const GpuImage *source, int blend, float color_scale, float alpha_
     shn(SPI_SHADER_USER_DATA_VS_0, vs_user, 8);
     uint32_t ps_user[14];
     image_desc(ps_user, src);
-    sampler_desc(ps_user + 8, source != NULL);
+    sampler_desc(ps_user + 8, source != NULL && !source->nearest);
     ps_user[12] = f2u(color_scale);
     ps_user[13] = f2u(alpha_scale);
     shn(SPI_SHADER_USER_DATA_PS_0, ps_user, 14);

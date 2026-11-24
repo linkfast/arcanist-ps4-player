@@ -18,13 +18,23 @@ typedef struct {
     uint32_t width, height, pitch; // pitch in pixels (a multiple of 64)
     // Bytes in memory as B, G, R, A (the screen's format) instead of R, G, B, A.
     int bgra;
+    // Sampled at the nearest texel instead of bilinear (QR codes).
+    int nearest;
 } GpuImage;
 
 enum { GPU_OPAQUE = 0, GPU_ADD = 1, GPU_ALPHA = 2, GPU_SUBTRACT = 3, GPU_PREMULTIPLIED = 4 };
 
 int gpu_init(Video *video);
-// A picture in GPU memory, `width` x `height` RGBA8 (zeroed).
+// GPU memory from the app's own heap (one direct-memory block, write-combined): `align` a power of two. Free with
+// gpu_mem_free once the GPU is done with it (after gpu_end_frame).
+void *gpu_mem_alloc(uint64_t size, uint64_t align);
+void gpu_mem_free(void *p);
+// Pixels outside this rectangle of the target are left alone, until gpu_scissor_off (or the next gpu_target).
+void gpu_scissor(int x, int y, int w, int h);
+void gpu_scissor_off(void);
+// A picture in GPU memory, `width` x `height` RGBA8 (zeroed); gpu_image_free gives it back.
 int gpu_image_create(GpuImage *img, uint32_t width, uint32_t height);
+void gpu_image_free(GpuImage *img);
 // The screen buffer being drawn this frame, and the one shown last (for feedback).
 GpuImage *gpu_screen(void);
 GpuImage *gpu_previous(void);

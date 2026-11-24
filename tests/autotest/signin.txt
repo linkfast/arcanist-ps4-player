@@ -1,0 +1,10 @@
+# Not signed in: the server, then the device's code (QR + code) waiting for approval from a phone or a browser.
+wait 3
+log start
+mark s1-server
+do server ${ARCANIST_SERVER}
+wait 5
+log device
+mark s2-device
+wait 2
+quit

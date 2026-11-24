@@ -1,0 +1,9 @@
+# Plays the first album for a while: is the music moving?
+wait 10
+press a
+wait 4
+press a
+wait 10
+log playing
+mark 02-playing
+quit
