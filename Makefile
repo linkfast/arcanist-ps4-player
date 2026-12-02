@@ -61,7 +61,19 @@ $(PKGDIR)/sce_sys/icon0.png: sce_sys/icon0.png
 	@mkdir -p $(PKGDIR)/sce_sys
 	cp $< $@
 
-PKGFILES := eboot.bin sce_sys/param.sfo sce_sys/icon0.png
+# The system's loader wants libc.prx and libSceFios2.prx in /app0/sce_module (firmware 11.00 stops the app with
+# PRX_SCE_MODULE_LOAD_ERROR before main without them, as it does for every PS4 app), and the "about" notice. They are the
+# OpenOrbis toolchain's own homebrew modules (fingerprint OPENORBIS-HOMEBREW), copied from its samples when building,
+# never committed here.
+SAMPLE := $(TC)/samples/hello_world
+$(PKGDIR)/sce_module/%.prx: $(SAMPLE)/sce_module/%.prx
+	@mkdir -p $(dir $@)
+	cp $< $@
+$(PKGDIR)/sce_sys/about/right.sprx: $(SAMPLE)/sce_sys/about/right.sprx
+	@mkdir -p $(dir $@)
+	cp $< $@
+
+PKGFILES := eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_sys/about/right.sprx sce_module/libc.prx sce_module/libSceFios2.prx
 
 $(B)/$(CONTENT_ID).pkg: $(addprefix $(PKGDIR)/,$(PKGFILES))
 	cd $(PKGDIR) && $(TOOLS)/create-gp4 -out pkg.gp4 --content-id=$(CONTENT_ID) --files "$(PKGFILES)" >/dev/null

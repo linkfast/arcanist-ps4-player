@@ -511,7 +511,7 @@ void gpu_target(GpuImage *t)
     cb[1] = t->pitch / 8 - 1;                          // PITCH: TILE_MAX
     cb[2] = t->pitch * t->height / 64 - 1;             // SLICE: TILE_MAX
     cb[3] = 0;                                         // VIEW
-    cb[4] = 0xAu << 2 | (t->bgra ? 1u : 0u) << 11;     // INFO: FORMAT 8_8_8_8, UNORM, COMP_SWAP (ALT for B, G, R, A)
+    cb[4] = 0xAu << 2 | (t->bgra ? 1u : 0u) << 11 | 1u << 15 | 1u << 17; // INFO: FORMAT 8_8_8_8, UNORM, COMP_SWAP (ALT for B, G, R, A), BLEND_CLAMP, SIMPLE_FLOAT (blending on UNORM needs both on real hardware)
     cb[5] = 8;                                         // ATTRIB: TILE_MODE_INDEX linear aligned
     cb[6] = 0;                                         // (DCC)
     cb[7] = 0;                                         // CMASK
