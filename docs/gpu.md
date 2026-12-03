@@ -22,6 +22,14 @@ Each frame: `sceGnmDrawInitDefaultHardwareState350`, caches invalidated (the CPU
 draws; a barrier (CB flush, TC invalidate) before a picture drawn this frame is sampled; an end-of-pipe label; the
 prepare-flip packet; submit and flip; the CPU waits for the flip.
 
+## What the console needs (shadPS4 does not care)
+
+- The render target sets `BLEND_CLAMP` and `SIMPLE_FLOAT` (`CB_COLOR0_INFO`).
+- The pixel shader exports `FP16_ABGR` (compressed). With `32_ABGR` into an 8-bit target, blended pixels come out
+  garbled (green fills, yellow text, vertical stripes).
+- The package carries `sce_module/libc.prx`, `libSceFios2.prx` and `sce_sys/about/right.sprx` (from OpenOrbis), or
+  firmware 11.00 says the data is corrupted.
+
 ## What shadPS4 needs (harmless on the console)
 
 - Each program starts with `s_mov_b32 vcc_hi, <n>` (`0xBEEB03FF`) saying where the "OrbShdr" footer is, and carries that

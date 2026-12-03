@@ -24,5 +24,8 @@
   v_mul_f32 v9, v9, v5
   v_mul_f32 v10, v10, v6
   v_mul_f32 v11, v11, v7
-  exp mrt0 v8, v9, v10, v11 done vm
+  // FP16_ABGR (compressed), what an 8_8_8_8 target takes: with 32_ABGR the console garbles blended pixels.
+  v_cvt_pkrtz_f16_f32 v8, v8, v9
+  v_cvt_pkrtz_f16_f32 v9, v10, v11
+  exp mrt0 v8, v8, v9, v9 done compr vm
   s_endpgm

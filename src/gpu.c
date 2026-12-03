@@ -394,7 +394,7 @@ int gpu_init(Video *video)
         return -1;
     *G.label = 0;
     G.vs = load_program(shader_vs, sizeof shader_vs / 4, 0xA7C0A1157E700001ull);
-    G.ps = load_program(shader_ps, sizeof shader_ps / 4, 0xA7C0A1157E700002ull);
+    G.ps = load_program(shader_ps, sizeof shader_ps / 4, 0xA7C0A1157E700003ull);
     if (!G.vs || !G.ps)
         return -1;
     for (int i = 0; i < VIDEO_BUFFERS; i++) {
@@ -447,7 +447,7 @@ static void static_state(void)
     ctx(SPI_VS_OUT_CONFIG, 1u << 1);
     ctx(SPI_SHADER_POS_FORMAT, 4);
     ctx(SPI_SHADER_Z_FORMAT, 0);
-    ctx(SPI_SHADER_COL_FORMAT, 9 /* 32_ABGR */);
+    ctx(SPI_SHADER_COL_FORMAT, 4 /* FP16_ABGR */);
     ctx(SPI_PS_INPUT_ENA, 1u << 1 /* PERSP_CENTER */);
     ctx(SPI_PS_INPUT_ADDR, 1u << 1);
     ctx(SPI_INTERP_CONTROL_0, 0);
