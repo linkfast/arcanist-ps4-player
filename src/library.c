@@ -842,6 +842,23 @@ static const char *download_id(const view_t *v)
     return v->list.kind == LIST_STARRED ? "starred" : NULL;
 }
 
+static void start_download(view_t *v, const char *did)
+{
+    const char *kind = v->list.kind == LIST_ALBUM_TRACKS ? "album" : v->list.kind == LIST_PLAYLIST ? "playlist" : "starred";
+    offline_download(kind, did, v->title, v->sub, v->art, v->list.tracks, v->list.ntracks);
+    char m[200];
+    snprintf(m, sizeof m, T(T_DOWNLOADING), 0, v->list.ntracks);
+    say(m);
+}
+
+// Whether R2 downloads what this screen lists (not downloaded yet).
+static int can_download(const view_t *v)
+{
+    const char *did = v->kind == V_LIST && !offline && v->list.ntracks ? download_id(v) : NULL;
+    int done, total, failed;
+    return did && offline_state(did, &done, &total, &failed) == 0;
+}
+
 // The header's buttons, from the right: [download] shuffle play. Returns where they begin (the title stops there).
 static int list_buttons(view_t *v)
 {
@@ -862,8 +879,7 @@ static int list_buttons(view_t *v)
             if (state == 2) {
                 offline_remove(did);
             } else if (state == 0) {
-                const char *kind = v->list.kind == LIST_ALBUM_TRACKS ? "album" : v->list.kind == LIST_PLAYLIST ? "playlist" : "starred";
-                offline_download(kind, did, v->title, v->sub, v->art, v->list.tracks, v->list.ntracks);
+                start_download(v, did);
             }
         }
         x -= 10;
@@ -1208,8 +1224,8 @@ static void sidebar(void)
 static void bottom_bar(void)
 {
     view_t *v = top();
-    glyph_t g[4];
-    const char *l[4];
+    glyph_t g[5];
+    const char *l[5];
     int n = 0;
     if (depth > 1 || ui_focus() >= N_SIDE)
         g[n] = ui_back_glyph(), l[n++] = T(T_BACK);
@@ -1221,6 +1237,8 @@ static void bottom_bar(void)
         g[n] = G_START, l[n++] = T(T_NOW_PLAYING);
     else if (v->kind == V_NOW && now.has)
         g[n] = G_L, l[n++] = T(T_PREV_NEXT);
+    if (can_download(v))
+        g[n] = G_ZR, l[n++] = T(T_DOWNLOAD);
     int width = 24;
     for (int i = 0; i < n; i++)
         width += ui_text_width(0.85f, l[i]) + ui_glyph_width(11, g[i]) + 34;
@@ -1246,6 +1264,8 @@ static void bottom_bar(void)
         }
         else if (g[tapped] == G_L)
             player_next();
+        else if (g[tapped] == G_ZR && can_download(v))
+            start_download(v, download_id(v));
     }
 
     if (!now.has)
@@ -1407,6 +1427,8 @@ lib_out_t library_frame(void)
         screen_account();
         break;
     }
+    if (ui_pressed(BTN_ZR) && can_download(top()))
+        start_download(top(), download_id(top()));
     // □ on a song: plays next.
     if (ui_pressed(BTN_Y) && focused_track_row >= 0 && top()->kind == V_LIST) {
         view_t *t = top();

@@ -103,6 +103,8 @@ arc_result_t arc_auth_reconnect(void);
 // A call to `path` under /rest/v1 ("/albums?first=50"): `body` a JSON object or NULL; *answer the parsed answer (free it
 // with arc_json_free), or NULL.
 arc_result_t arc_api(const char *method, const char *path, const char *body, void **answer, char *err, size_t errlen);
+// Stars or unstars a track (the account's StarTracks).
+arc_result_t arc_star(const char *track_id, int starred, char *err, size_t errlen);
 void arc_json_free(void *answer);
 // The server's address + a path it gave (a track's streamUrl, "/rest/v1/stream/…?st=…").
 void arc_url(const char *path, char *out, size_t size);

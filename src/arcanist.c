@@ -496,15 +496,15 @@ static int refresh_after(const char *used)
     return ok;
 }
 
-arc_result_t arc_api(const char *method, const char *path, const char *body, void **answer, char *err, size_t errlen)
+// `full`: the whole path on the server.
+static arc_result_t authed(const char *method, const char *full, const char *body, void **answer, char *err, size_t errlen)
 {
-    char base[256], token[2048], full[700];
+    char base[256], token[2048];
     for (int attempt = 0;; attempt++) {
         pthread_mutex_lock(&auth_lock);
         copy(base, sizeof base, auth_server.base);
         copy(token, sizeof token, auth_session.access);
         pthread_mutex_unlock(&auth_lock);
-        snprintf(full, sizeof full, "/rest/v1%s", path);
         cJSON *b = body ? cJSON_Parse(body) : NULL;
         long status = 0;
         cJSON *a = NULL;
@@ -522,6 +522,38 @@ arc_result_t arc_api(const char *method, const char *path, const char *body, voi
             cJSON_Delete(a);
         return r;
     }
+}
+
+arc_result_t arc_api(const char *method, const char *path, const char *body, void **answer, char *err, size_t errlen)
+{
+    char full[700];
+    snprintf(full, sizeof full, "/rest/v1%s", path);
+    return authed(method, full, body, answer, err, errlen);
+}
+
+arc_result_t arc_star(const char *track_id, int starred, char *err, size_t errlen)
+{
+    cJSON *q = cJSON_CreateObject();
+    cJSON_AddStringToObject(q, "query",
+                            "mutation StarTrack($trackId: ID!, $starred: Boolean!) { starTrack(trackId: $trackId, "
+                            "starred: $starred) { id starred } }");
+    cJSON *v = cJSON_AddObjectToObject(q, "variables");
+    cJSON_AddStringToObject(v, "trackId", track_id);
+    cJSON_AddBoolToObject(v, "starred", starred);
+    char *body = cJSON_PrintUnformatted(q);
+    cJSON_Delete(q);
+    if (!body)
+        return ARC_UNREACHABLE;
+    void *answer = NULL;
+    arc_result_t r = authed("POST", "/graphql/", body, &answer, err, errlen);
+    free(body);
+    // GraphQL says 200 with "errors" when it refuses.
+    if (r == ARC_OK && cJSON_GetObjectItemCaseSensitive(answer, "errors")) {
+        snprintf(err, errlen, "the server refused the StarTrack");
+        r = ARC_UNREACHABLE;
+    }
+    cJSON_Delete(answer);
+    return r;
 }
 
 void arc_json_free(void *answer)

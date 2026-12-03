@@ -52,7 +52,8 @@ install it from Debug Settings → Package Installer.
 | Move between fields and buttons | D-pad or left stick (held: repeats) |
 | Use the focused item / back | ✕ / ○ |
 | What the bottom bar says | the button shown (△, □, L1, R1…) |
-| PRO'VIZ full screen | ✕ U4 EX ↔ HighPulse, □ all scenes, L2/R2 or ←/→ scenes, L1/R1 songs, △ stats, ○ back |
+| An album, playlist or StarTracks | R2 downloads it (or its Download button): playable without the server, from Downloads |
+| PRO'VIZ full screen | as the Symbian player: ✕ play/pause, ←→ or L1/R1 songs, △ StarTrack, ○ back; □ U4 EX ↔ HighPulse, L2/R2 scenes, touch pad all scenes, OPTIONS statistics. The bar hides after 6 s |
 
 ## License
 

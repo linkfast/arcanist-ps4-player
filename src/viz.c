@@ -184,9 +184,9 @@ void viz_draw(int w, int h)
         gfx_draw_image(&pic, 0, 0, (float)w, (float)h, 1);
     }
     if (stats) {
-        ui_rect(30, 30, 820, 74, RGBA8(0, 0, 0, 150));
-        ui_text(46, 62, C_TEXT, 1.1f, name);
-        ui_text(46, 92, C_MUTED, 0.9f, how);
+        ui_rect(30, 130, 820, 74, RGBA8(0, 0, 0, 150));
+        ui_text(46, 162, C_TEXT, 1.1f, name);
+        ui_text(46, 192, C_MUTED, 0.9f, how);
     }
 }
 

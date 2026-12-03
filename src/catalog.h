@@ -20,6 +20,7 @@ typedef struct {
     char format[12];       // "FLAC", "MP3"… as the server names it
     int sample_rate;
     long long size;
+    int starred;           // in the account's StarTracks
 } cat_track_t;
 
 typedef enum { ROW_ARTIST, ROW_ALBUM, ROW_TRACK, ROW_PLAYLIST, ROW_HEADER } row_kind_t;

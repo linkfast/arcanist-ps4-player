@@ -230,6 +230,53 @@ void player_jump(int index)
     pthread_mutex_unlock(&lock);
 }
 
+// Under no lock: every queued copy of the track.
+static void mark_starred(const char *id, int starred)
+{
+    pthread_mutex_lock(&lock);
+    for (int i = 0; i < qcount; i++)
+        if (!strcmp(queue[i].id, id))
+            queue[i].starred = starred;
+    if (!strcmp(st.track.id, id))
+        st.track.starred = starred;
+    pthread_mutex_unlock(&lock);
+}
+
+typedef struct {
+    char id[40];
+    int starred;
+} star_t;
+
+static void *send_star(void *arg)
+{
+    star_t *s = arg;
+    char err[160] = "";
+    if (arc_star(s->id, s->starred, err, sizeof err) != ARC_OK) {
+        app_printf("player: starring failed (%s)\n", err);
+        mark_starred(s->id, !s->starred);
+    }
+    free(s);
+    return NULL;
+}
+
+void player_star(const char *track_id, int starred)
+{
+    star_t *s = calloc(1, sizeof *s);
+    if (!s)
+        return;
+    snprintf(s->id, sizeof s->id, "%s", track_id);
+    s->starred = starred;
+    mark_starred(s->id, starred);
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, 256 * 1024);
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    pthread_t t;
+    if (pthread_create(&t, &attr, send_star, s) != 0)
+        free(s);
+    pthread_attr_destroy(&attr);
+}
+
 void player_seek(int ms)
 {
     pthread_mutex_lock(&lock);

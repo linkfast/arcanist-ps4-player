@@ -338,6 +338,7 @@ static void *worker(void *unused)
             long long room = card_free();
             if (room >= 0 && room < KEEP_FREE + j.t.size) {
                 pthread_mutex_lock(&lock);
+                app_log("offline: no room: %lld bytes free", room);
                 card_full = 1;
                 version++;
                 pthread_mutex_unlock(&lock);
@@ -350,6 +351,7 @@ static void *worker(void *unused)
             file_of(j.t.id, flac, path, sizeof path);
             long status = 0;
             long long bytes = 0;
+            app_log("offline: downloading %s", j.t.title);
             autotest_trace("offline: downloading %s (%s)", j.t.title, converted ? "converted" : j.t.format);
             done = fetch(url, path, &status, &bytes);
             if (!done && status >= 400 && status < 500) {
@@ -363,6 +365,7 @@ static void *worker(void *unused)
                     gone = 1;
                 }
             }
+            app_log("offline: %s %s (HTTP %ld, %lld bytes)", j.t.title, done ? "saved" : "failed", status, bytes);
             autotest_trace("offline: %s %s (HTTP %ld, %lld bytes)", j.t.title, done ? "saved" : "failed", status, bytes);
             if (done) {
                 pthread_mutex_lock(&lock);
@@ -529,6 +532,7 @@ void offline_download(const char *kind, const char *id, const char *title, const
         if (find_saved(tracks[i].id) < 0)
             push_job(&tracks[i], NULL, id);
     drop_orphans();
+    app_log("offline: %s %s asked: %d songs", kind, id, count);
     save_index();
     card_full = 0;
     version++;

@@ -1,0 +1,18 @@
+# The show's bar: an album playing, PRO'VIZ full screen with the bar, then without it.
+wait 6
+do album ${ARCANIST_ALBUM_MP3}
+wait 4
+do play
+wait 4
+do show
+wait 3
+mark hud
+wait 8
+mark hud-gone
+do tv hud
+wait 1
+do tv stats
+wait 1
+mark hud-stats
+log done
+quit

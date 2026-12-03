@@ -99,6 +99,7 @@ void cat_track_from_json(const void *json, cat_track_t *out)
     out->duration_ms = (int)num(o, "durationMs");
     out->number = (int)num(o, "trackNumber");
     out->disc = (int)num(o, "discNumber");
+    out->starred = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(o, "starred"));
     const cJSON *album = cJSON_GetObjectItemCaseSensitive(o, "album");
     if (cJSON_IsObject(album)) {
         copy(out->album, sizeof out->album, str(album, "title"));
@@ -313,7 +314,13 @@ arc_result_t cat_list_load(const cat_list_t *l, cat_list_t *page, char *err, siz
         break;
     case LIST_PLAYLIST:
     case LIST_STARRED:
-        cJSON_ArrayForEach(it, items) track_row(page, cJSON_GetObjectItemCaseSensitive(it, "track"));
+        {
+            int before = page->ntracks;
+            cJSON_ArrayForEach(it, items) track_row(page, cJSON_GetObjectItemCaseSensitive(it, "track"));
+            if (l->kind == LIST_STARRED)
+                for (int i = before; i < page->ntracks; i++)
+                    page->tracks[i].starred = 1;
+        }
         break;
     case LIST_OFFLINE:
     case LIST_OFFLINE_TRACKS:

@@ -1,0 +1,21 @@
+# An album downloaded with R2, then one of its songs played from Downloads.
+wait 8
+do album ${ARCANIST_ALBUM_MP3}
+wait 5
+mark dl-hint
+press zr
+wait 25
+mark dl-done
+do section 6
+wait 3
+press right
+wait 1
+press down
+wait 1
+press a
+wait 3
+press a
+wait 6
+log played
+mark dl-played
+quit

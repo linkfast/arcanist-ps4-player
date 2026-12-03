@@ -1,0 +1,15 @@
+# Started without the server (session pointing nowhere): Downloads, and a song from them.
+wait 12
+log start
+mark off-start
+press right
+wait 1
+press down
+wait 1
+press a
+wait 3
+press a
+wait 6
+log played
+mark off-played
+quit

@@ -43,6 +43,8 @@ void player_set_shuffle(int on);
 void player_cycle_repeat(void);
 // Stops and empties the queue (signing out).
 void player_stop(void);
+// Stars or unstars a track: at once in the queue, then on the server (put back if it says no).
+void player_star(const char *track_id, int starred);
 void player_get(player_state_t *out);
 // The queue in play order: copies entries from..from+n-1 into out; returns how many.
 int player_queue(int from, int n, cat_track_t *out);
