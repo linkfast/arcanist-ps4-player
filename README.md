@@ -4,6 +4,8 @@ A homebrew music player for the PlayStation 4 (and the PS5 through its PS4 compa
 [Arcanist](https://github.com/linkfast) server's library, with LinkFast PRO'VIZ as its visualizer, drawn on the GPU.
 
 Status (see [docs/feasibility.md](docs/feasibility.md)):
+- Runs on a PS4 Pro with GoldHEN (firmware 11.00). Not yet confirmed there: downloads, StarTrack, and the fix for
+  single-frame particle flickers. PS5 is untested.
 - Built with the open-source OpenOrbis PS4 Toolchain in Docker into an fPKG (for consoles with GoldHEN) and a folder
   shadPS4 runs. No Sony SDK, library or shader compiler.
 - The GPU is driven directly through GNM ([docs/gpu.md](docs/gpu.md)): our own command buffers and GCN shaders
@@ -21,7 +23,9 @@ Status (see [docs/feasibility.md](docs/feasibility.md)):
 
 Needs Docker Desktop running. The first build makes the `arcanist-ps4-dev` image (`docker/Dockerfile`) and the
 `arcanist-ps4-mesa` image (`docker/mesa`: Mesa 25.2.8's RADV from source, patched; a few minutes). It also needs
-the `linkfast-proviz` repository: PRO'VIZ is one crate for every platform and is used, never copied.
+the `linkfast-proviz` repository: PRO'VIZ is one crate for every platform and is used, never copied. Until its `ps4`
+branch is merged into `main`, build with that branch checked out (`PROVIZ_PATH` in `.env`): it holds fixes the
+console needs.
 
 What is particular to your computer goes in `.env` (not committed): copy `.env.example` and fill it in.
 
