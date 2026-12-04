@@ -1,9 +1,9 @@
 # Arcanist Player for PS4: the OpenOrbis PS4 Toolchain (open source: clang/lld 18, musl + libc++ forks, create-fself,
 # create-gp4, PkgTool.Core for the fPKG), LLVM's own AMDGPU assembler for the GPU's GCN shaders, and Rust nightly with its
-# sources (copied from the local arcanist-wiiu-dev image, same toolchain the other players use) to build PRO'VIZ for
-# x86-64 Orbis with -Zbuild-std.
-ARG RUST_IMAGE=arcanist-wiiu-dev
-FROM ${RUST_IMAGE} AS rust
+# sources (pinned, the same toolchain the other players use) to build PRO'VIZ for x86-64 Orbis with -Zbuild-std.
+FROM debian:bookworm-slim AS rust
+ARG RUST_TOOLCHAIN=nightly-2026-11-13
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates gcc libc6-dev  && rm -rf /var/lib/apt/lists/*  && curl -sSfL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain ${RUST_TOOLCHAIN}       --component rust-src,llvm-tools
 
 # PkgTool.Core is a self-contained .NET Core 3.0 program: it needs OpenSSL 1.1, which Ubuntu 24.04 no longer has.
 FROM ubuntu:20.04 AS ssl
